@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -65,6 +66,41 @@ public class GlobalExceptionHandler {
                                                                HttpServletRequest request) {
         log.warn("Illegal argument: message={}, path={}", ex.getMessage(), request.getRequestURI());
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ModuleLockedException.class)
+    public ResponseEntity<ErrorResponse> handleModuleLocked(ModuleLockedException ex,
+                                                             HttpServletRequest request) {
+        log.warn("Module locked: message={}, path={}", ex.getMessage(), request.getRequestURI());
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(TeamAccessException.class)
+    public ResponseEntity<ErrorResponse> handleTeamAccess(TeamAccessException ex,
+                                                           HttpServletRequest request) {
+        log.warn("Team access denied: message={}, path={}", ex.getMessage(), request.getRequestURI());
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(PythonAiServiceException.class)
+    public ResponseEntity<ErrorResponse> handlePythonAiServiceException(PythonAiServiceException ex,
+                                                                        HttpServletRequest request) {
+        log.error("Python AI service call failed: message={}, path={}", ex.getMessage(), request.getRequestURI());
+        return build(HttpStatus.BAD_GATEWAY, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(UnsupportedFileTypeException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedFileType(UnsupportedFileTypeException ex,
+                                                                    HttpServletRequest request) {
+        log.warn("Unsupported file type: message={}, path={}", ex.getMessage(), request.getRequestURI());
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex,
+                                                                      HttpServletRequest request) {
+        log.warn("Upload exceeded max size: path={}", request.getRequestURI());
+        return build(HttpStatus.BAD_REQUEST, "Uploaded file(s) exceed the maximum allowed size", request);
     }
 
     @ExceptionHandler(Exception.class)

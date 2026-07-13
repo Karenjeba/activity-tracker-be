@@ -25,19 +25,22 @@ public class DataSeeder implements CommandLineRunner {
     private final TimesheetRepository  timesheetRepository;
     private final ProjectRepository    projectRepository;
     private final SprintRepository     sprintRepository;
+    private final TeamRepository       teamRepository;
 
     public DataSeeder(TrainingRepository trainingRepository,
                       EmployeeRepository employeeRepository,
                       EnrollmentRepository enrollmentRepository,
                       TimesheetRepository timesheetRepository,
                       ProjectRepository projectRepository,
-                      SprintRepository sprintRepository) {
+                      SprintRepository sprintRepository,
+                      TeamRepository teamRepository) {
         this.trainingRepository   = trainingRepository;
         this.employeeRepository   = employeeRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.timesheetRepository  = timesheetRepository;
         this.projectRepository    = projectRepository;
         this.sprintRepository     = sprintRepository;
+        this.teamRepository       = teamRepository;
     }
 
     // -----------------------------------------------------------------------
@@ -46,6 +49,15 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         log.info("Starting data seeding (dev profile)");
+
+        // ======================================================================
+        // TEAMS
+        // ======================================================================
+        ensureTeam("Airbus-IT", "Airbus IT");
+        ensureTeam("Airbus-CS", "Airbus-CS");
+        ensureTeam("Thales", "Thales");
+
+        log.info("Teams ensured: {}", teamRepository.count());
 
         // ======================================================================
         // EMPLOYEES — organised by team / role hierarchy
@@ -432,6 +444,14 @@ public class DataSeeder implements CommandLineRunner {
             d = d.plusDays(1);
         }
         return result;
+    }
+
+    // -----------------------------------------------------------------------
+    // Team helpers
+    // -----------------------------------------------------------------------
+    private void ensureTeam(String id, String name) {
+        if (teamRepository.existsById(id)) return;
+        teamRepository.save(new Team(id, name));
     }
 
     // -----------------------------------------------------------------------
