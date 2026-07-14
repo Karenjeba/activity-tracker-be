@@ -9,4 +9,6 @@ public interface LessonRepository extends MongoRepository<Lesson, String> {
     List<Lesson> findByModuleIdIn(List<String> moduleIds);
 
     List<Lesson> findByModuleId(String moduleId);
+
+    void deleteByModuleIdIn(List<String> moduleIds);
 }

@@ -9,4 +9,6 @@ public interface ModuleRepository extends MongoRepository<Module, String> {
     List<Module> findByCourseIdOrderByOrder(String courseId);
 
     List<Module> findByPublishedFalse();
+
+    void deleteByCourseId(String courseId);
 }

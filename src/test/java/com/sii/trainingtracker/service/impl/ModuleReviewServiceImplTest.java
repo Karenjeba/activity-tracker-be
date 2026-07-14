@@ -45,7 +45,7 @@ class ModuleReviewServiceImplTest {
     @Test
     void getReviewContent_returnsModuleAndItsLessons() {
         Module module = new Module("module-1", "course-1", "Module One", 0, null, List.of("lesson-1"), List.of(), false);
-        Lesson lesson = new Lesson("lesson-1", "module-1", "Lesson One", List.of(), "summary", "beginner");
+        Lesson lesson = new Lesson("lesson-1", "module-1", "Lesson One", List.of(), "summary", "beginner", List.of());
 
         when(moduleRepository.findById("module-1")).thenReturn(Optional.of(module));
         when(lessonRepository.findByModuleId("module-1")).thenReturn(List.of(lesson));

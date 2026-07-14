@@ -1,5 +1,6 @@
 package com.sii.trainingtracker.service.impl;
 
+import com.sii.trainingtracker.client.GoogleDriveService;
 import com.sii.trainingtracker.dto.UploadedDocumentDto;
 import com.sii.trainingtracker.exception.BadRequestException;
 import com.sii.trainingtracker.exception.ResourceNotFoundException;
@@ -16,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.net.MalformedURLException;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -29,13 +31,16 @@ public class DocumentUploadServiceImpl implements DocumentUploadService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentUploadServiceImpl.class);
 
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".md", ".docx", ".pdf");
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".md", ".txt", ".docx", ".pdf", ".pptx");
     private static final long MAX_FILE_SIZE_BYTES = 20L * 1024 * 1024;
 
     private final Path uploadDir;
+    private final GoogleDriveService googleDriveService;
 
-    public DocumentUploadServiceImpl(@Value("${upload.docs-path}") String uploadDocsPath) {
+    public DocumentUploadServiceImpl(@Value("${upload.docs-path}") String uploadDocsPath,
+                                      GoogleDriveService googleDriveService) {
         this.uploadDir = Path.of(uploadDocsPath);
+        this.googleDriveService = googleDriveService;
         try {
             Files.createDirectories(uploadDir);
         } catch (IOException e) {
@@ -60,7 +65,7 @@ public class DocumentUploadServiceImpl implements DocumentUploadService {
         String extension = extensionOf(safeFilename);
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
             throw new UnsupportedFileTypeException(
-                    "Unsupported file type: " + safeFilename + " (allowed: .md, .docx, .pdf)");
+                    "Unsupported file type: " + safeFilename + " (allowed: .md, .txt, .docx, .pdf, .pptx)");
         }
 
         Path target = uploadDir.resolve(safeFilename).normalize();
@@ -77,8 +82,22 @@ public class DocumentUploadServiceImpl implements DocumentUploadService {
         log.info("Stored uploaded document: filename={}, uploaderId={}, uploaderRole={}, sizeBytes={}",
                 safeFilename, uploaderId, uploaderRole, file.getSize());
 
+        mirrorToDriveBestEffort(target, safeFilename, file.getContentType());
+
         return new UploadedDocumentDto(safeFilename, file.getContentType(), file.getSize(),
                 uploaderId, uploaderRole, Instant.now());
+    }
+
+    /** The Drive mirror is a nice-to-have for slide preview — never fail the upload because of it. */
+    private void mirrorToDriveBestEffort(Path storedFile, String fileName, String contentType) {
+        if (!googleDriveService.isEnabled()) {
+            return;
+        }
+        try (InputStream in = Files.newInputStream(storedFile)) {
+            googleDriveService.upload(fileName, contentType, in);
+        } catch (Exception e) {
+            log.warn("Google Drive mirror upload failed for {} (local copy is unaffected)", fileName, e);
+        }
     }
 
     @Override

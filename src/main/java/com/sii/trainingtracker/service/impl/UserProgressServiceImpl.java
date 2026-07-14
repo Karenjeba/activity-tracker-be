@@ -51,6 +51,11 @@ public class UserProgressServiceImpl implements UserProgressService {
         return userProgressRepository.save(progress);
     }
 
+    @Override
+    public List<UserProgress> listByUser(String userId) {
+        return userProgressRepository.findByUserId(userId);
+    }
+
     /**
      * Appends progress entries for any course modules created after this user's progress
      * record was first saved (e.g. a later re-ingestion added new modules). A newly-appended

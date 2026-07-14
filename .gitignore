@@ -43,3 +43,8 @@ Thumbs.db
 # Application properties with secrets
 src/main/resources/application-local.properties
 src/main/resources/application-secret.properties
+
+# Google service account credentials
+secrets/
+*.json.key
+google-drive-service-account.json

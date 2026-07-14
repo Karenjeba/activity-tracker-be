@@ -1,5 +1,6 @@
 package com.sii.trainingtracker.service.impl;
 
+import com.sii.trainingtracker.client.GoogleDriveService;
 import com.sii.trainingtracker.dto.UploadedDocumentDto;
 import com.sii.trainingtracker.exception.BadRequestException;
 import com.sii.trainingtracker.exception.ResourceNotFoundException;
@@ -27,7 +28,18 @@ class DocumentUploadServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new DocumentUploadServiceImpl(tempDir.toString());
+        GoogleDriveService disabledDrive = new GoogleDriveService() {
+            @Override
+            public boolean isEnabled() {
+                return false;
+            }
+
+            @Override
+            public UploadedDriveFile upload(String fileName, String contentType, java.io.InputStream content) {
+                throw new UnsupportedOperationException("Drive is disabled in tests");
+            }
+        };
+        service = new DocumentUploadServiceImpl(tempDir.toString(), disabledDrive);
     }
 
     @Test
@@ -59,10 +71,21 @@ class DocumentUploadServiceImplTest {
     @Test
     void upload_rejectsUnsupportedExtension() {
         MockMultipartFile file = new MockMultipartFile(
-                "files", "notes.txt", "text/plain", "hello".getBytes());
+                "files", "notes.exe", "application/octet-stream", "hello".getBytes());
 
         assertThatThrownBy(() -> service.upload(List.of(file), "admin", "ADMIN"))
                 .isInstanceOf(UnsupportedFileTypeException.class);
+    }
+
+    @Test
+    void upload_acceptsPlainText() {
+        MockMultipartFile file = new MockMultipartFile(
+                "files", "notes.txt", "text/plain", "hello".getBytes());
+
+        List<UploadedDocumentDto> result = service.upload(List.of(file), "admin", "ADMIN");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).filename()).isEqualTo("notes.txt");
     }
 
     @Test

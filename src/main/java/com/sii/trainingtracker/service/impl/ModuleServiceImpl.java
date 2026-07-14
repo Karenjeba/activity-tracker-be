@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -47,7 +48,18 @@ public class ModuleServiceImpl implements ModuleService {
             throw new ModuleLockedException("Module is locked: " + moduleId);
         }
 
-        return lessonRepository.findByModuleId(moduleId);
+        return orderLessons(module, lessonRepository.findByModuleId(moduleId));
+    }
+
+    /** Sorts lessons to match module.lessonIds() order; unlisted lessons (legacy data) sort last. */
+    static List<Lesson> orderLessons(Module module, List<Lesson> lessons) {
+        List<String> order = module.lessonIds();
+        return lessons.stream()
+                .sorted(Comparator.comparingInt(l -> {
+                    int idx = order.indexOf(l.id());
+                    return idx < 0 ? Integer.MAX_VALUE : idx;
+                }))
+                .toList();
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.sii.trainingtracker.service;
 
+import java.util.List;
+
 public interface TeamAccessService {
 
     /**
@@ -8,4 +10,11 @@ public interface TeamAccessService {
      * A null/blank team is unowned/legacy content and is always accessible.
      */
     void checkAccess(String userId, String team);
+
+    /**
+     * Throws TeamAccessException unless userId is an admin or belongs to at
+     * least one of the given teams. A null/empty list is unowned/legacy
+     * content and is always accessible.
+     */
+    void checkAccessAny(String userId, List<String> teams);
 }

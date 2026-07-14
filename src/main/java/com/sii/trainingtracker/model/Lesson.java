@@ -13,6 +13,14 @@ public record Lesson(
         @NotBlank String title,
         List<String> sourceChunkIds,
         String summary,
-        String difficulty
+        String difficulty,
+        List<String> bulletPoints
 ) {
+    public Lesson {
+        // Lessons created before slide bullets existed have no "bulletPoints" key in Mongo
+        // at all, which deserializes as null rather than an empty list.
+        if (bulletPoints == null) {
+            bulletPoints = List.of();
+        }
+    }
 }

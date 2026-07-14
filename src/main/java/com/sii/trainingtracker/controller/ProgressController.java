@@ -4,6 +4,8 @@ import com.sii.trainingtracker.model.UserProgress;
 import com.sii.trainingtracker.service.UserProgressService;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/progress")
 public class ProgressController {
@@ -12,6 +14,11 @@ public class ProgressController {
 
     public ProgressController(UserProgressService userProgressService) {
         this.userProgressService = userProgressService;
+    }
+
+    @GetMapping
+    public List<UserProgress> listForUser(@RequestParam String userId) {
+        return userProgressService.listByUser(userId);
     }
 
     @GetMapping("/{courseId}")

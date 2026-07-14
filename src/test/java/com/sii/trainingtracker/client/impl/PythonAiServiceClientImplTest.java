@@ -44,7 +44,7 @@ class PythonAiServiceClientImplTest {
                 .setHeader("Content-Type", "application/json")
                 .setBody("{\"jobId\":\"job-123\",\"status\":\"QUEUED\"}"));
 
-        IngestionJobHandle handle = client.triggerIngestion(true, null, null, null);
+        IngestionJobHandle handle = client.triggerIngestion(true, null, null, null, null, null);
 
         assertThat(handle.jobId()).isEqualTo("job-123");
         assertThat(handle.status()).isEqualTo("QUEUED");
@@ -62,7 +62,7 @@ class PythonAiServiceClientImplTest {
                 .setHeader("Content-Type", "application/json")
                 .setBody("{\"jobId\":\"job-456\",\"status\":\"QUEUED\"}"));
 
-        client.triggerIngestion(false, List.of("a.md", "b.pdf"), null, null);
+        client.triggerIngestion(false, List.of("a.md", "b.pdf"), null, null, null, null);
 
         RecordedRequest request = server.takeRequest();
         assertThat(request.getBody().readUtf8()).contains("\"filenames\":[\"a.md\",\"b.pdf\"]");
@@ -75,7 +75,7 @@ class PythonAiServiceClientImplTest {
                 .setHeader("Content-Type", "application/json")
                 .setBody("{\"jobId\":\"job-789\",\"status\":\"QUEUED\"}"));
 
-        client.triggerIngestion(false, List.of(), null, null);
+        client.triggerIngestion(false, List.of(), null, null, null, null);
 
         RecordedRequest request = server.takeRequest();
         assertThat(request.getBody().readUtf8()).doesNotContain("filenames");
@@ -88,7 +88,7 @@ class PythonAiServiceClientImplTest {
                 .setHeader("Content-Type", "application/json")
                 .setBody("{\"jobId\":\"job-999\",\"status\":\"QUEUED\"}"));
 
-        client.triggerIngestion(false, null, "Airbus-IT", "Cloud Security Fundamentals");
+        client.triggerIngestion(false, null, "Airbus-IT", "Cloud Security Fundamentals", "admin", null);
 
         RecordedRequest request = server.takeRequest();
         String body = request.getBody().readUtf8();
@@ -103,12 +103,27 @@ class PythonAiServiceClientImplTest {
                 .setHeader("Content-Type", "application/json")
                 .setBody("{\"jobId\":\"job-999\",\"status\":\"QUEUED\"}"));
 
-        client.triggerIngestion(false, null, "", "");
+        client.triggerIngestion(false, null, "", "", "", "");
 
         RecordedRequest request = server.takeRequest();
         String body = request.getBody().readUtf8();
         assertThat(body).doesNotContain("team");
         assertThat(body).doesNotContain("courseTitle");
+        assertThat(body).doesNotContain("styleInstruction");
+    }
+
+    @Test
+    void triggerIngestion_includesStyleInstructionWhenProvided() throws InterruptedException {
+        server.enqueue(new MockResponse()
+                .setResponseCode(202)
+                .setHeader("Content-Type", "application/json")
+                .setBody("{\"jobId\":\"job-999\",\"status\":\"QUEUED\"}"));
+
+        client.triggerIngestion(false, null, null, null, null, "Match the tone of Acme Corp Onboarding");
+
+        RecordedRequest request = server.takeRequest();
+        String body = request.getBody().readUtf8();
+        assertThat(body).contains("\"styleInstruction\":\"Match the tone of Acme Corp Onboarding\"");
     }
 
     @Test
@@ -190,7 +205,7 @@ class PythonAiServiceClientImplTest {
     void triggerIngestion_serverError_throwsPythonAiServiceException() {
         server.enqueue(new MockResponse().setResponseCode(500).setBody("internal error"));
 
-        assertThatThrownBy(() -> client.triggerIngestion(false, null, null, null))
+        assertThatThrownBy(() -> client.triggerIngestion(false, null, null, null, null, null))
                 .isInstanceOf(PythonAiServiceException.class);
     }
 
@@ -229,6 +244,39 @@ class PythonAiServiceClientImplTest {
         server.shutdown();
 
         assertThatThrownBy(() -> client.gradeAnswer("q", "model", "learner"))
+                .isInstanceOf(PythonAiServiceException.class);
+    }
+
+    @Test
+    void purgeSourceDocuments_parsesResultAndSendsIds() throws InterruptedException {
+        server.enqueue(new MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody("{\"purged\":[\"doc-1\",\"doc-2\"]}"));
+
+        List<String> purged = client.purgeSourceDocuments(List.of("doc-1", "doc-2"));
+
+        assertThat(purged).containsExactly("doc-1", "doc-2");
+
+        RecordedRequest request = server.takeRequest();
+        assertThat(request.getPath()).isEqualTo("/documents/purge");
+        assertThat(request.getMethod()).isEqualTo("POST");
+        assertThat(request.getBody().readUtf8()).contains("\"sourceDocumentIds\":[\"doc-1\",\"doc-2\"]");
+    }
+
+    @Test
+    void purgeSourceDocuments_emptyList_doesNotCallServer() {
+        List<String> purged = client.purgeSourceDocuments(List.of());
+
+        assertThat(purged).isEmpty();
+        assertThat(server.getRequestCount()).isZero();
+    }
+
+    @Test
+    void purgeSourceDocuments_serverError_throwsPythonAiServiceException() {
+        server.enqueue(new MockResponse().setResponseCode(500).setBody("internal error"));
+
+        assertThatThrownBy(() -> client.purgeSourceDocuments(List.of("doc-1")))
                 .isInstanceOf(PythonAiServiceException.class);
     }
 }

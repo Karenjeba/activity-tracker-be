@@ -1,5 +1,6 @@
 package com.sii.trainingtracker.service.impl;
 
+import com.sii.trainingtracker.client.ExtractedTemplateStyle;
 import com.sii.trainingtracker.client.IngestionJobHandle;
 import com.sii.trainingtracker.client.IngestionJobStatus;
 import com.sii.trainingtracker.client.PythonAiServiceClient;
@@ -30,16 +31,18 @@ public class IngestionServiceImpl implements IngestionService {
     }
 
     @Override
-    public IngestionRunSummaryDto triggerRun(boolean forceReingest, List<String> filenames, String team, String courseTitle) {
+    public IngestionRunSummaryDto triggerRun(boolean forceReingest, List<String> filenames, String team,
+                                              String courseTitle, String createdBy, String styleInstruction) {
         boolean teamGiven = team != null && !team.isBlank();
         boolean titleGiven = courseTitle != null && !courseTitle.isBlank();
         if (teamGiven != titleGiven) {
             throw new BadRequestException("team and courseTitle must be provided together");
         }
 
-        log.info("Triggering ingestion run: forceReingest={}, filenames={}, team={}, courseTitle={}",
-                forceReingest, filenames, team, courseTitle);
-        IngestionJobHandle handle = pythonAiServiceClient.triggerIngestion(forceReingest, filenames, team, courseTitle);
+        log.info("Triggering ingestion run: forceReingest={}, filenames={}, team={}, courseTitle={}, createdBy={}",
+                forceReingest, filenames, team, courseTitle, createdBy);
+        IngestionJobHandle handle = pythonAiServiceClient.triggerIngestion(forceReingest, filenames, team, courseTitle,
+                createdBy, styleInstruction);
         ingestionRunRepository.save(new IngestionRun(SINGLETON_RUN_ID, handle.jobId()));
         return toSummary(pythonAiServiceClient.getIngestionStatus(handle.jobId()));
     }
@@ -49,6 +52,11 @@ public class IngestionServiceImpl implements IngestionService {
         IngestionRun run = ingestionRunRepository.findById(SINGLETON_RUN_ID)
                 .orElseThrow(() -> new BadRequestException("No ingestion run has been triggered yet"));
         return toSummary(pythonAiServiceClient.getIngestionStatus(run.lastJobId()));
+    }
+
+    @Override
+    public ExtractedTemplateStyle extractTemplateStyle(String filename) {
+        return pythonAiServiceClient.extractTemplateStyle(filename);
     }
 
     private IngestionRunSummaryDto toSummary(IngestionJobStatus status) {

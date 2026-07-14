@@ -6,6 +6,8 @@ import com.sii.trainingtracker.repository.EmployeeRepository;
 import com.sii.trainingtracker.service.TeamAccessService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class TeamAccessServiceImpl implements TeamAccessService {
 
@@ -18,12 +20,18 @@ public class TeamAccessServiceImpl implements TeamAccessService {
     @Override
     public void checkAccess(String userId, String team) {
         if (team == null || team.isBlank()) return;
+        checkAccessAny(userId, List.of(team));
+    }
+
+    @Override
+    public void checkAccessAny(String userId, List<String> teams) {
+        if (teams == null || teams.isEmpty()) return;
 
         Employee employee = employeeRepository.findById(userId).orElse(null);
         if (employee == null) return; // admin (no Employee record) has full access
 
-        if (!team.equals(employee.team())) {
-            throw new TeamAccessException("User " + userId + " does not have access to team " + team);
+        if (!teams.contains(employee.team())) {
+            throw new TeamAccessException("User " + userId + " does not have access to teams " + teams);
         }
     }
 }

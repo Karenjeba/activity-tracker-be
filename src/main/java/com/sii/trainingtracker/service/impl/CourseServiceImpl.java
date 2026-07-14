@@ -17,7 +17,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class CourseServiceImpl implements CourseService {
@@ -45,7 +47,7 @@ public class CourseServiceImpl implements CourseService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course", courseId));
 
-        teamAccessService.checkAccess(userId, course.team());
+        teamAccessService.checkAccessAny(userId, resolveTeams(course));
 
         List<Module> modules = moduleRepository.findByCourseIdOrderByOrder(courseId).stream()
                 .filter(Module::published)
@@ -73,20 +75,34 @@ public class CourseServiceImpl implements CourseService {
     public List<CourseSummaryDto> listCourses(String team, String userId) {
         if (team != null && !team.isBlank()) {
             teamAccessService.checkAccess(userId, team);
-            return courseRepository.findByTeam(team).stream()
+            Map<String, Course> deduped = new LinkedHashMap<>();
+            for (Course c : courseRepository.findByTeam(team)) {
+                deduped.put(c.id(), c);
+            }
+            for (Course c : courseRepository.findByTeamsContaining(team)) {
+                deduped.put(c.id(), c);
+            }
+            return deduped.values().stream()
                     .map(course -> new CourseSummaryDto(course.id(), course.title(), course.team()))
                     .toList();
         }
 
         return courseRepository.findAll().stream()
-                .filter(course -> isAccessible(userId, course.team()))
+                .filter(course -> isAccessible(userId, resolveTeams(course)))
                 .map(course -> new CourseSummaryDto(course.id(), course.title(), course.team()))
                 .toList();
     }
 
-    private boolean isAccessible(String userId, String team) {
+    private List<String> resolveTeams(Course course) {
+        if (course.teams() != null && !course.teams().isEmpty()) {
+            return course.teams();
+        }
+        return course.team() != null ? List.of(course.team()) : List.of();
+    }
+
+    private boolean isAccessible(String userId, List<String> teams) {
         try {
-            teamAccessService.checkAccess(userId, team);
+            teamAccessService.checkAccessAny(userId, teams);
             return true;
         } catch (TeamAccessException e) {
             return false;

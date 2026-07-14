@@ -33,4 +33,37 @@ public class AdminModuleReviewController {
         moduleReviewService.publish(moduleId);
         return ResponseEntity.noContent().build();
     }
+
+    public record RenameModuleRequest(String title) {
+    }
+
+    @PutMapping("/{moduleId}")
+    public ResponseEntity<Void> rename(@PathVariable String moduleId, @RequestBody RenameModuleRequest request) {
+        moduleReviewService.renameModule(moduleId, request.title());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{moduleId}/quiz")
+    public ResponseEntity<Void> updateQuiz(@PathVariable String moduleId,
+                                            @RequestBody List<Module.QuizQuestion> quiz) {
+        moduleReviewService.updateQuiz(moduleId, quiz);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{moduleId}/lesson-order")
+    public ResponseEntity<Void> reorderLessons(@PathVariable String moduleId, @RequestBody List<String> lessonIds) {
+        moduleReviewService.reorderLessons(moduleId, lessonIds);
+        return ResponseEntity.noContent().build();
+    }
+
+    public record RegenerateRequest(String instruction) {
+    }
+
+    @PostMapping("/{moduleId}/quiz/{questionIndex}/regenerate")
+    public ResponseEntity<Void> regenerateQuizQuestion(@PathVariable String moduleId,
+                                                        @PathVariable int questionIndex,
+                                                        @RequestBody(required = false) RegenerateRequest request) {
+        moduleReviewService.regenerateQuizQuestion(moduleId, questionIndex, request != null ? request.instruction() : null);
+        return ResponseEntity.noContent().build();
+    }
 }
